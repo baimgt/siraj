@@ -1,0 +1,67 @@
+name: SIRAJ CI & Security Verification
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+    branches: [main, develop]
+
+permissions:
+  contents: read
+
+jobs:
+  secret-hygiene:
+    name: Secret Hygiene Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ensure no .env secret files are committed
+        run: |
+          if find . -maxdepth 3 -name ".env" -not -name ".env.example" | grep -q .; then
+            echo "ERROR: Committed .env secret file detected!"
+            exit 1
+          fi
+          echo "OK: No committed .env files found."
+
+  backend-verify:
+    name: Backend Build, Typecheck & Security Tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - name: Install backend dependencies
+        working-directory: backend
+        run: npm ci
+      - name: TypeScript typecheck
+        working-directory: backend
+        run: npm run typecheck
+      - name: Production NestJS build
+        working-directory: backend
+        run: npm run build
+      - name: Automated Security, Integrity & HTTP E2E tests
+        working-directory: backend
+        run: npm test
+
+  mobile-verify:
+    name: Mobile Typecheck & Expo Config Check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+      - name: Install mobile dependencies
+        working-directory: mobile
+        run: npm ci
+      - name: TypeScript typecheck
+        working-directory: mobile
+        run: npm run typecheck
+      - name: Validate Expo configuration
+        working-directory: mobile
+        run: npx expo config --type public >/dev/null

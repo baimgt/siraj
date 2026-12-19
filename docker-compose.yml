@@ -1,0 +1,26 @@
+# Optional local MongoDB Replica Set for development & transaction testing.
+# Production MUST use MongoDB Atlas with TLS, PITR, and separated DB roles (PRD §7.3 & §9.5).
+services:
+  mongodb:
+    image: mongo:7.0
+    container_name: siraj-mongodb
+    restart: unless-stopped
+    command: ["--replSet", "rs0", "--bind_ip_all"]
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_DATABASE: siraj_dev
+    volumes:
+      - siraj_mongo_data:/data/db
+    healthcheck:
+      test: >
+        mongosh --quiet --eval "
+        try { rs.status().ok }
+        catch (e) { rs.initiate({ _id: 'rs0', members: [{ _id: 0, host: 'localhost:27017' }] }).ok }
+        "
+      interval: 10s
+      timeout: 10s
+      retries: 5
+
+volumes:
+  siraj_mongo_data:
