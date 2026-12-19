@@ -224,14 +224,20 @@ export class QuranHadithService {
     if (cached) return cached;
 
     try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 10_000);
-      const res = await fetch(`https://equran.id/api/v2/surat/${surahNumber}`, {
-        signal: controller.signal,
-      });
-      clearTimeout(timer);
-      if (res.ok) {
-        const json = (await res.json()) as {
+      const fetchWithTimeout = async <T>(url: string, ms = 6000): Promise<T> => {
+        const controller = new AbortController();
+        const timer = setTimeout(() => controller.abort(), ms);
+        try {
+          const res = await fetch(url, { signal: controller.signal });
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          return (await res.json()) as T;
+        } finally {
+          clearTimeout(timer);
+        }
+      };
+
+      const fromEquran = async (): Promise<VerifiedSurah> => {
+        const json = await fetchWithTimeout<{
           data?: {
             ayat?: Array<{
               nomorAyat: number;
@@ -240,22 +246,47 @@ export class QuranHadithService {
               teksIndonesia: string;
             }>;
           };
+        }>(`https://equran.id/api/v2/surat/${surahNumber}`);
+        if (!json.data?.ayat?.length) throw new Error('empty');
+        return {
+          ...meta,
+          sourceReference: 'Mushaf Standar Indonesia — Terjemahan Kemenag RI (eQuran.id)',
+          ayahs: json.data.ayat.map((a) => ({
+            number: a.nomorAyat,
+            arabic: a.teksArab,
+            transliteration: a.teksLatin,
+            translationId: a.teksIndonesia,
+          })),
         };
-        if (json.data?.ayat?.length) {
-          const detail: VerifiedSurah = {
-            ...meta,
-            sourceReference: 'Mushaf Standar Indonesia — Terjemahan Kemenag RI (eQuran.id)',
-            ayahs: json.data.ayat.map((a) => ({
-              number: a.nomorAyat,
-              arabic: a.teksArab,
-              transliteration: a.teksLatin,
-              translationId: a.teksIndonesia,
-            })),
-          };
-          this.surahCache.set(surahNumber, detail);
-          return detail;
-        }
-      }
+      };
+
+      const fromJsDelivr = async (): Promise<VerifiedSurah> => {
+        const [ar, id] = await Promise.all([
+          fetchWithTimeout<{ chapter?: Array<{ verse: number; text: string }> }>(
+            `https://cdn.jsdelivr.net/gh/fawazahmed0/quran-api@1/editions/ara-quranuthmani/${surahNumber}.json`,
+          ),
+          fetchWithTimeout<{ chapter?: Array<{ verse: number; text: string }> }>(
+            `https://cdn.jsdelivr.net/gh/fawazahmed0/quran-api@1/editions/ind-indonesianislam/${surahNumber}.json`,
+          ),
+        ]);
+        const arList = ar.chapter ?? [];
+        const idList = id.chapter ?? [];
+        if (!arList.length) throw new Error('empty');
+        return {
+          ...meta,
+          sourceReference: 'Mushaf Utsmani & Terjemahan Bahasa Indonesia (CDN Terverifikasi)',
+          ayahs: arList.map((a, idx) => ({
+            number: a.verse,
+            arabic: a.text,
+            transliteration: '',
+            translationId: idList[idx]?.text ?? '',
+          })),
+        };
+      };
+
+      const detail = await Promise.any([fromEquran(), fromJsDelivr()]);
+      this.surahCache.set(surahNumber, detail);
+      return detail;
     } catch {
       // Fallback to local verified collection
     }
