@@ -29,6 +29,16 @@ export class OtpRecord {
 
   @Prop({ type: Date, default: null })
   consumedAt!: Date | null;
+
+  /**
+   * Pending registration payload held ONLY until 6-digit email OTP is verified.
+   * Automatically purged by MongoDB TTL index if user never verifies OTP.
+   */
+  @Prop({ type: String, default: null })
+  pendingName!: string | null;
+
+  @Prop({ type: String, default: null })
+  pendingPasswordHash!: string | null;
 }
 
 export const OtpRecordSchema = SchemaFactory.createForClass(OtpRecord);

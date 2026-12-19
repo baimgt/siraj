@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Put, Req } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Post, Put, Req } from '@nestjs/common';
 import { Request } from 'express';
 import { AuthenticatedUser, CurrentUser } from '../../common/decorators/current-user.decorator';
 import { UsersService } from './users.service';
@@ -69,5 +69,15 @@ export class UsersController {
       message: 'Permintaan penghapusan dan anonimisasi akun telah diproses.',
       data,
     };
+  }
+
+  @Post('account/delete')
+  @HttpCode(HttpStatus.OK)
+  async deleteAccountPost(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: DeleteAccountDto,
+    @Req() req: Request & { correlationId?: string },
+  ) {
+    return this.deleteAccount(user, dto, req);
   }
 }

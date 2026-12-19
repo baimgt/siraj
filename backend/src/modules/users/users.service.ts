@@ -1,9 +1,9 @@
 import {
+  BadRequestException,
   Injectable,
   Logger,
   NotFoundException,
   OnModuleInit,
-  UnauthorizedException,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
@@ -57,6 +57,7 @@ export class UsersService implements OnModuleInit {
       role: user.role,
       profileImage: user.profileImage,
       emailVerified: user.emailVerified,
+      authProvider: user.authProvider || 'local',
       mfaEnabled: user.mfaEnabled,
       lastLoginAt: user.lastLoginAt,
       createdAt: (user as unknown as { createdAt?: Date }).createdAt,
@@ -226,9 +227,19 @@ export class UsersService implements OnModuleInit {
       throw new NotFoundException('Akun pengguna tidak ditemukan.');
     }
 
-    const valid = await verifyPassword(user.passwordHash, password);
-    if (!valid) {
-      throw new UnauthorizedException('Kata sandi konfirmasi tidak sesuai.');
+    if (user.authProvider === 'google') {
+      const normalized = password.trim().toLowerCase();
+      if (normalized !== 'hapus' && normalized !== user.email.toLowerCase()) {
+        throw new BadRequestException(
+          'Untuk akun Google, ketik "HAPUS" atau alamat email Anda untuk mengonfirmasi penghapusan akun.',
+        );
+      }
+    } else {
+      const valid = await verifyPassword(user.passwordHash, password);
+      if (!valid) {
+        // Use 400 BadRequest (not 401) so client doesn't misinterpret wrong confirmation password as expired JWT session
+        throw new BadRequestException('Kata sandi konfirmasi tidak sesuai.');
+      }
     }
 
     // Soft-delete + PII anonymization (preserving audit trail integrity per PRD §8.18)
@@ -237,6 +248,7 @@ export class UsersService implements OnModuleInit {
     user.deletedAt = now;
     user.name = 'Deleted User';
     user.email = `deleted_${user._id.toString()}@anonymized.siraj.local`;
+    user.googleId = null;
     user.profileImage = null;
     user.mfaEnabled = false;
     user.mfaSecretEncrypted = null;

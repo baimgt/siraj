@@ -88,7 +88,7 @@ export class AuthService implements SessionValidator {
     private readonly auditService: AuditService,
     private readonly securityService: SecurityService,
     private readonly notificationsService: NotificationsService,
-  ) {}
+  ) { }
 
   async isSessionActive(userId: string, sessionId: string): Promise<boolean> {
     if (!Types.ObjectId.isValid(userId) || !Types.ObjectId.isValid(sessionId)) {
@@ -116,67 +116,57 @@ export class AuthService implements SessionValidator {
 
   async register(dto: RegisterDto, meta: RequestMeta) {
     const email = dto.email.trim().toLowerCase();
-    const existing = await this.userModel.findOne({ email }).select({ _id: 1 }).lean().exec();
+    const existing = await this.userModel
+      .findOne({ email, deletedAt: null })
+      .select({ _id: 1 })
+      .lean()
+      .exec();
+
     if (existing) {
       throw new ConflictException('Email sudah terdaftar. Silakan gunakan email lain atau login.');
     }
 
+    // Do NOT create User or Profile in MongoDB yet!
+    // Hold hashed password & name only inside short-lived TTL otp_records until OTP is verified.
     const passwordHash = await hashPassword(dto.password);
+    const trimmedName = dto.name.trim();
 
-    // Server-authoritative role assignment: NEVER accept role from registration payload (PRD §8.1 #5)
-    const user = await this.userModel.create({
-      name: dto.name.trim(),
-      email,
-      passwordHash,
-      role: Role.User,
-      isActive: true,
-      lastLoginAt: new Date(),
-      lastLoginIp: meta.ipAddress ?? null,
-    });
+    // Invalidate previous unconsumed registration OTPs for this email
+    await this.otpModel
+      .updateMany(
+        { email, purpose: 'email_verification', consumedAt: null },
+        { $set: { consumedAt: new Date() } },
+      )
+      .exec();
 
-    await this.profileModel.create({
-      userId: user._id,
-      displayName: user.name,
-      privacyConsentAt: new Date(),
-    });
-
-    const sessionBundle = await this.issueSessionTokens(user, {
-      deviceName: dto.deviceName || 'Mobile Device',
-      platform: dto.platform || 'mobile',
-      mfaVerified: false,
-      meta,
-    });
-
-    await this.notificationsService.notifyUser({
-      userId: user._id.toString(),
-      category: NotificationCategory.Security,
-      title: 'Selamat Datang di SIRAJ',
-      body: 'Akun Anda berhasil dibuat dengan perlindungan enkripsi Argon2id, sesi terpantau, dan rekam jejak audit.',
-      isSensitive: false,
+    const emailOtpResult = await this.dispatchEmailOtp(email, 'email_verification', trimmedName, {
+      pendingName: trimmedName,
+      pendingPasswordHash: passwordHash,
     });
 
     await this.auditService.record({
-      actorId: user._id.toString(),
-      actorRole: user.role,
-      action: 'AUTH_REGISTER',
+      actorId: 'pending-registration',
+      actorRole: Role.Guest,
+      action: 'AUTH_REGISTER_OTP_SENT',
       module: 'auth',
-      resourceType: 'User',
-      resourceId: user._id.toString(),
-      after: { email: user.email, role: user.role },
+      resourceType: 'OtpRecord',
+      resourceId: sha256Hex(email).slice(0, 16),
+      after: {
+        emailHash: sha256Hex(email).slice(0, 16),
+        delivered: emailOtpResult.delivered,
+        provider: emailOtpResult.provider,
+      },
       status: 'success',
       correlationId: meta.correlationId,
       sourceIp: meta.ipAddress,
       userAgent: meta.userAgent,
     });
 
-    // Automatically send 6-digit email verification OTP via Resend
-    const emailOtpResult = await this.dispatchEmailOtp(user.email, 'email_verification', user.name);
-
     return {
-      user: this.serializeUser(user),
-      sessionId: sessionBundle.sessionId,
-      tokens: sessionBundle.tokens,
+      requiresEmailVerification: true,
+      email,
       emailVerificationSent: emailOtpResult.delivered,
+      expiresInMinutes: 10,
     };
   }
 
@@ -220,6 +210,12 @@ export class AuthService implements SessionValidator {
     if (!passwordValid) {
       await this.handleFailedLogin(user, meta);
       throw new UnauthorizedException('Email atau kata sandi tidak valid.');
+    }
+
+    if (!user.emailVerified && user.authProvider === 'local') {
+      throw new UnauthorizedException(
+        'Email Anda belum diverifikasi dengan kode OTP. Silakan masukkan kode OTP yang dikirim ke email Anda terlebih dahulu.',
+      );
     }
 
     let mfaVerified = false;
@@ -506,6 +502,37 @@ export class AuthService implements SessionValidator {
         sourceIp: meta.ipAddress,
         userAgent: meta.userAgent,
       });
+    } else if (dto.purpose === 'email_verification') {
+      // Support resending OTP for pending registration (account NOT created in users yet!)
+      const pendingReg = await this.otpModel
+        .findOne({
+          email,
+          purpose: 'email_verification',
+          pendingPasswordHash: { $ne: null },
+          expiresAt: { $gt: new Date() },
+        })
+        .sort({ createdAt: -1 })
+        .exec();
+
+      if (pendingReg && pendingReg.pendingName && pendingReg.pendingPasswordHash) {
+        await this.otpModel
+          .updateMany(
+            { email, purpose: 'email_verification', consumedAt: null },
+            { $set: { consumedAt: new Date() } },
+          )
+          .exec();
+
+        const sent = await this.dispatchEmailOtp(
+          email,
+          'email_verification',
+          pendingReg.pendingName,
+          {
+            pendingName: pendingReg.pendingName,
+            pendingPasswordHash: pendingReg.pendingPasswordHash,
+          },
+        );
+        delivered = sent.delivered;
+      }
     }
 
     return {
@@ -547,6 +574,96 @@ export class AuthService implements SessionValidator {
 
     otpRecord.consumedAt = new Date();
     await otpRecord.save();
+
+    // 3. Email Verification -> ONLY NOW create the User & Profile in MongoDB!
+    if (otpRecord.purpose === 'email_verification') {
+      let user = await this.userModel.findOne({ email, deletedAt: null }).exec();
+
+      if (!user) {
+        if (!otpRecord.pendingName || !otpRecord.pendingPasswordHash) {
+          throw new BadRequestException(
+            'Data pendaftaran telah kedaluwarsa. Silakan ulangi proses pendaftaran.',
+          );
+        }
+
+        try {
+          user = await this.userModel.create({
+            name: otpRecord.pendingName,
+            email,
+            passwordHash: otpRecord.pendingPasswordHash,
+            role: Role.User,
+            isActive: true,
+            emailVerified: true,
+            authProvider: 'local',
+            lastLoginAt: new Date(),
+            lastLoginIp: meta.ipAddress ?? null,
+          });
+
+          await this.profileModel.create({
+            userId: user._id,
+            displayName: user.name,
+            privacyConsentAt: new Date(),
+          });
+        } catch (err) {
+          if ((err as { code?: number })?.code === 11000) {
+            throw new ConflictException('Email sudah terdaftar. Silakan login ke akun Anda.');
+          }
+          throw err;
+        }
+
+        // Scrub sensitive pending password hash from otp_records immediately after user creation
+        otpRecord.pendingPasswordHash = null;
+        await otpRecord.save();
+      } else {
+        if (!user.isActive) {
+          throw new UnauthorizedException('Akun pengguna tidak aktif.');
+        }
+        user.emailVerified = true;
+        user.failedLoginAttempts = 0;
+        user.lockUntil = null;
+        user.lastLoginAt = new Date();
+        user.lastLoginIp = meta.ipAddress ?? null;
+        await user.save();
+      }
+
+      const sessionBundle = await this.issueSessionTokens(user, {
+        deviceName: dto.deviceName || 'Mobile Device',
+        platform: dto.platform || 'mobile',
+        mfaVerified: false,
+        meta,
+      });
+
+      await this.notificationsService.notifyUser({
+        userId: user._id.toString(),
+        category: NotificationCategory.Security,
+        title: 'Selamat Datang di SIRAJ',
+        body: 'Email Anda telah terverifikasi via OTP. Akun baru Anda berhasil dibuat dengan enkripsi Argon2id, sesi terpantau, dan audit log berantai.',
+        isSensitive: false,
+      });
+
+      await this.auditService.record({
+        actorId: user._id.toString(),
+        actorRole: user.role,
+        action: 'AUTH_REGISTER',
+        module: 'auth',
+        resourceType: 'User',
+        resourceId: user._id.toString(),
+        after: { email: user.email, role: user.role, emailVerified: true },
+        status: 'success',
+        correlationId: meta.correlationId,
+        sourceIp: meta.ipAddress,
+        userAgent: meta.userAgent,
+      });
+
+      return {
+        verified: true,
+        emailVerified: true,
+        passwordUpdated: false,
+        user: this.serializeUser(user),
+        sessionId: sessionBundle.sessionId,
+        tokens: sessionBundle.tokens,
+      };
+    }
 
     const user = await this.userModel.findOne({ email, isActive: true, deletedAt: null }).exec();
     if (!user) {
@@ -629,27 +746,6 @@ export class AuthService implements SessionValidator {
         sessionId: sessionBundle.sessionId,
         tokens: sessionBundle.tokens,
       };
-    }
-
-    // 3. Email Verification
-    if (otpRecord.purpose === 'email_verification') {
-      user.emailVerified = true;
-      await user.save();
-
-      await this.auditService.record({
-        actorId: user._id.toString(),
-        actorRole: user.role,
-        action: 'AUTH_EMAIL_VERIFIED',
-        module: 'auth',
-        resourceType: 'User',
-        resourceId: user._id.toString(),
-        status: 'success',
-        correlationId: meta.correlationId,
-        sourceIp: meta.ipAddress,
-        userAgent: meta.userAgent,
-      });
-
-      return { verified: true, emailVerified: true, passwordUpdated: false };
     }
 
     return { verified: true, passwordUpdated: false };
@@ -917,7 +1013,12 @@ export class AuthService implements SessionValidator {
     );
   }
 
-  private async dispatchEmailOtp(email: string, purpose: OtpEmailPurpose, recipientName?: string) {
+  private async dispatchEmailOtp(
+    email: string,
+    purpose: OtpEmailPurpose,
+    recipientName?: string,
+    pendingRegistration?: { pendingName: string; pendingPasswordHash: string },
+  ) {
     const otp = generateNumericOtp(6);
     const otpHash = sha256Hex(`${email}:${otp}`);
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
@@ -927,6 +1028,8 @@ export class AuthService implements SessionValidator {
       otpHash,
       purpose,
       expiresAt,
+      pendingName: pendingRegistration?.pendingName ?? null,
+      pendingPasswordHash: pendingRegistration?.pendingPasswordHash ?? null,
     });
 
     return this.resendMailService.sendOtpEmail({

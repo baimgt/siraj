@@ -53,7 +53,11 @@ export class AuthController {
       ipAddress: req.ip,
       userAgent: req.headers['user-agent'],
     });
-    return { success: true, message: 'Registrasi akun SIRAJ berhasil.', data };
+    return {
+      success: true,
+      message: 'Kode verifikasi OTP 6 digit telah dikirim ke email Anda. Akun baru akan dibuat setelah kode OTP diverifikasi.',
+      data,
+    };
   }
 
   @Public()

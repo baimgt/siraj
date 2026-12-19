@@ -72,7 +72,7 @@ export class UpdateProfileDto {
 
 export class DeleteAccountDto {
   @IsString()
-  @MinLength(8)
+  @MinLength(4, { message: 'Masukkan kata sandi Anda (atau ketik HAPUS untuk akun Google).' })
   @MaxLength(128)
   password!: string;
 
