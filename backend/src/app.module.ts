@@ -55,7 +55,10 @@ import { FamilyFinanceModule } from './modules/family-finance/family-finance.mod
         serverSelectionTimeoutMS: 5000,
         socketTimeoutMS: 30000,
         autoIndex: configService.get<string>('nodeEnv') !== 'production',
-        sanitizeFilter: true,
+        // NOTE: Do NOT enable global sanitizeFilter:true in Mongoose 9 here — it wraps
+        // trusted server-side operators like { expiresAt: { $gt: new Date() } } into $eq
+        // and throws CastError 500. Untrusted NoSQL injection is strictly blocked at the
+        // HTTP boundary by NoSqlSanitizeMiddleware + ValidationPipe(forbidNonWhitelisted).
       }),
     }),
     MongooseModule.forFeature([

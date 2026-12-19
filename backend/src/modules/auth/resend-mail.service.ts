@@ -9,9 +9,13 @@ export class ResendMailService {
 
   constructor(private readonly configService: ConfigService) {}
 
+  private cleanEnv(value?: string): string {
+    return (value || '').trim().replace(/^["']|["']$/g, '').trim();
+  }
+
   isConfigured(): boolean {
-    const key = this.configService.get<string>('mail.resendApiKey');
-    return Boolean(key && key.trim().startsWith('re_'));
+    const key = this.cleanEnv(this.configService.get<string>('mail.resendApiKey'));
+    return Boolean(key && key.startsWith('re_'));
   }
 
   async sendOtpEmail(params: {
@@ -21,9 +25,10 @@ export class ResendMailService {
     recipientName?: string;
     expiresMinutes?: number;
   }): Promise<{ delivered: boolean; provider: 'resend' | 'dev_log'; messageId?: string }> {
-    const apiKey = this.configService.get<string>('mail.resendApiKey')?.trim();
+    const apiKey = this.cleanEnv(this.configService.get<string>('mail.resendApiKey'));
     const fromEmail =
-      this.configService.get<string>('mail.resendFrom')?.trim() || 'SIRAJ <onboarding@resend.dev>';
+      this.cleanEnv(this.configService.get<string>('mail.resendFrom')) ||
+      'SIRAJ <onboarding@resend.dev>';
     const expiresMinutes = params.expiresMinutes ?? 10;
 
     const copy = this.buildCopy(params.purpose, params.otp, params.recipientName, expiresMinutes);

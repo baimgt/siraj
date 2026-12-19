@@ -82,41 +82,51 @@ export class AuditService {
   }
 
   private async appendEntry(input: AuditEntryInput): Promise<AuditLogDocument> {
-    const last = await this.auditModel
-      .findOne()
-      .sort({ sequence: -1 })
-      .select({ sequence: 1, entryHash: 1 })
-      .lean()
-      .exec();
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const last = await this.auditModel
+        .findOne()
+        .sort({ sequence: -1 })
+        .select({ sequence: 1, entryHash: 1 })
+        .lean()
+        .exec();
 
-    const sequence = last ? last.sequence + 1 : 1;
-    const previousHash = last ? last.entryHash : GENESIS_HASH;
-    const serverTimestamp = new Date();
-    const activityId = crypto.randomUUID();
+      const sequence = last ? last.sequence + 1 : 1;
+      const previousHash = last ? last.entryHash : GENESIS_HASH;
+      const serverTimestamp = new Date();
+      const activityId = crypto.randomUUID();
 
-    const unsigned: Omit<AuditLog, 'entryHash'> = {
-      sequence,
-      activityId,
-      actorId: input.actorId,
-      actorRole: input.actorRole,
-      action: input.action,
-      module: input.module,
-      resourceType: input.resourceType,
-      resourceId: input.resourceId ?? null,
-      before: this.redactSensitive(input.before ?? null),
-      after: this.redactSensitive(input.after ?? null),
-      status: input.status,
-      reason: input.reason ?? null,
-      correlationId: input.correlationId || crypto.randomUUID(),
-      sourceIp: input.sourceIp ?? null,
-      userAgent: input.userAgent ? input.userAgent.slice(0, 250) : null,
-      serverTimestamp,
-      previousHash,
-    };
+      const unsigned: Omit<AuditLog, 'entryHash'> = {
+        sequence,
+        activityId,
+        actorId: input.actorId,
+        actorRole: input.actorRole,
+        action: input.action,
+        module: input.module,
+        resourceType: input.resourceType,
+        resourceId: input.resourceId ?? null,
+        before: this.redactSensitive(input.before ?? null),
+        after: this.redactSensitive(input.after ?? null),
+        status: input.status,
+        reason: input.reason ?? null,
+        correlationId: input.correlationId || crypto.randomUUID(),
+        sourceIp: input.sourceIp ?? null,
+        userAgent: input.userAgent ? input.userAgent.slice(0, 250) : null,
+        serverTimestamp,
+        previousHash,
+      };
 
-    const entryHash = this.computeEntryHash(unsigned);
-    const created = await this.auditModel.create({ ...unsigned, entryHash });
-    return created;
+      const entryHash = this.computeEntryHash(unsigned);
+      try {
+        return await this.auditModel.create({ ...unsigned, entryHash });
+      } catch (err) {
+        const isDuplicate = (err as { code?: number })?.code === 11000;
+        if (isDuplicate && attempt < 3) {
+          continue;
+        }
+        throw err;
+      }
+    }
+    throw new Error('Failed to append audit log entry after retries.');
   }
 
   /**
