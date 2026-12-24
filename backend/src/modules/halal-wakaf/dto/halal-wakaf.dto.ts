@@ -1,4 +1,4 @@
-import { IsInt, IsOptional, IsString, Max, MaxLength, Min, MinLength } from 'class-validator';
+import { IsBoolean, IsInt, IsOptional, IsString, Max, MaxLength, Min, MinLength } from 'class-validator';
 
 export class ReportHalalProductDto {
   @IsString()
@@ -27,4 +27,13 @@ export class CreateWakafContributionDto {
   @Min(10000, { message: 'Nominal wakaf uang minimal Rp 10.000.' })
   @Max(1_000_000_000)
   amountIdr!: number;
+
+  @IsOptional()
+  @IsBoolean()
+  isAnonymous?: boolean;
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(240)
+  wakifDoa?: string;
 }

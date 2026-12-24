@@ -83,7 +83,7 @@ export class DashboardService {
         title: 'Air Bersih & Penghijauan Masjid Nusantara',
         moduleSlug: 'smart-sedekah',
         partner: 'Mitra Filantropi Terverifikasi SIRAJ',
-        collectedIdr: 42500000,
+        collectedIdr: 0,
         targetIdr: 100000000,
         verifiedAuditBadge: true,
       },

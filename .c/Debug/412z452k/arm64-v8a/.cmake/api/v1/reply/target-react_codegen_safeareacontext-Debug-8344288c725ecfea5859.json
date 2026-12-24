@@ -189,17 +189,17 @@
 				{
 					"backtrace" : 2,
 					"isSystem" : true,
-					"path" : "C:/Users/ASUS ID/.gradle/caches/9.4.1/transforms/b824fe7f39af56dedc55d130e4b093ac/transformed/fbjni-0.7.0/prefab/modules/fbjni/include"
+					"path" : "C:/Users/baim/.gradle/caches/9.4.1/transforms/b824fe7f39af56dedc55d130e4b093ac/transformed/fbjni-0.7.0/prefab/modules/fbjni/include"
 				},
 				{
 					"backtrace" : 2,
 					"isSystem" : true,
-					"path" : "C:/Users/ASUS ID/.gradle/caches/9.4.1/transforms/a7b20466758a3c79a2ea4f3213e35d15/transformed/react-android-0.88.2-debug/prefab/modules/jsi/include"
+					"path" : "C:/Users/baim/.gradle/caches/9.4.1/transforms/a7b20466758a3c79a2ea4f3213e35d15/transformed/react-android-0.88.2-debug/prefab/modules/jsi/include"
 				},
 				{
 					"backtrace" : 2,
 					"isSystem" : true,
-					"path" : "C:/Users/ASUS ID/.gradle/caches/9.4.1/transforms/a7b20466758a3c79a2ea4f3213e35d15/transformed/react-android-0.88.2-debug/prefab/modules/reactnative/include"
+					"path" : "C:/Users/baim/.gradle/caches/9.4.1/transforms/a7b20466758a3c79a2ea4f3213e35d15/transformed/react-android-0.88.2-debug/prefab/modules/reactnative/include"
 				}
 			],
 			"language" : "CXX",
@@ -216,7 +216,7 @@
 			],
 			"sysroot" : 
 			{
-				"path" : "C:/Users/ASUS ID/AppData/Local/Android/Sdk/ndk/28.2.13676358/toolchains/llvm/prebuilt/windows-x86_64/sysroot"
+				"path" : "C:/Users/baim/AppData/Local/Android/Sdk/ndk/28.2.13676358/toolchains/llvm/prebuilt/windows-x86_64/sysroot"
 			}
 		}
 	],
@@ -231,17 +231,17 @@
 			},
 			{
 				"backtrace" : 2,
-				"fragment" : "\"C:\\Users\\ASUS ID\\.gradle\\caches\\9.4.1\\transforms\\b824fe7f39af56dedc55d130e4b093ac\\transformed\\fbjni-0.7.0\\prefab\\modules\\fbjni\\libs\\android.arm64-v8a\\libfbjni.so\"",
+				"fragment" : "C:\\Users\\baim\\.gradle\\caches\\9.4.1\\transforms\\b824fe7f39af56dedc55d130e4b093ac\\transformed\\fbjni-0.7.0\\prefab\\modules\\fbjni\\libs\\android.arm64-v8a\\libfbjni.so",
 				"role" : "libraries"
 			},
 			{
 				"backtrace" : 2,
-				"fragment" : "\"C:\\Users\\ASUS ID\\.gradle\\caches\\9.4.1\\transforms\\a7b20466758a3c79a2ea4f3213e35d15\\transformed\\react-android-0.88.2-debug\\prefab\\modules\\jsi\\libs\\android.arm64-v8a\\libjsi.so\"",
+				"fragment" : "C:\\Users\\baim\\.gradle\\caches\\9.4.1\\transforms\\a7b20466758a3c79a2ea4f3213e35d15\\transformed\\react-android-0.88.2-debug\\prefab\\modules\\jsi\\libs\\android.arm64-v8a\\libjsi.so",
 				"role" : "libraries"
 			},
 			{
 				"backtrace" : 2,
-				"fragment" : "\"C:\\Users\\ASUS ID\\.gradle\\caches\\9.4.1\\transforms\\a7b20466758a3c79a2ea4f3213e35d15\\transformed\\react-android-0.88.2-debug\\prefab\\modules\\reactnative\\libs\\android.arm64-v8a\\libreactnative.so\"",
+				"fragment" : "C:\\Users\\baim\\.gradle\\caches\\9.4.1\\transforms\\a7b20466758a3c79a2ea4f3213e35d15\\transformed\\react-android-0.88.2-debug\\prefab\\modules\\reactnative\\libs\\android.arm64-v8a\\libreactnative.so",
 				"role" : "libraries"
 			},
 			{
@@ -252,7 +252,7 @@
 		"language" : "CXX",
 		"sysroot" : 
 		{
-			"path" : "C:/Users/ASUS ID/AppData/Local/Android/Sdk/ndk/28.2.13676358/toolchains/llvm/prebuilt/windows-x86_64/sysroot"
+			"path" : "C:/Users/baim/AppData/Local/Android/Sdk/ndk/28.2.13676358/toolchains/llvm/prebuilt/windows-x86_64/sysroot"
 		}
 	},
 	"name" : "react_codegen_safeareacontext",

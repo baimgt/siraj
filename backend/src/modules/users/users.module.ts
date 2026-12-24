@@ -6,6 +6,7 @@ import { RoleRecord, RoleRecordSchema } from './schemas/role.schema';
 import { Session, SessionSchema } from '../auth/schemas/session.schema';
 import { UsersService } from './users.service';
 import { UsersController } from './users.controller';
+import { CloudinaryService } from './cloudinary.service';
 
 @Module({
   imports: [
@@ -16,8 +17,8 @@ import { UsersController } from './users.controller';
       { name: Session.name, schema: SessionSchema },
     ]),
   ],
-  providers: [UsersService],
+  providers: [CloudinaryService, UsersService],
   controllers: [UsersController],
-  exports: [UsersService, MongooseModule],
+  exports: [UsersService, CloudinaryService, MongooseModule],
 })
 export class UsersModule {}

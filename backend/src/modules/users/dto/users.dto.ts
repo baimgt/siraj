@@ -70,6 +70,14 @@ export class UpdateProfileDto {
   preferences?: UpdatePreferencesDto;
 }
 
+export class UploadAvatarDto {
+  @IsString()
+  @MaxLength(240_000, {
+    message: 'Ukuran foto profil terlalu besar. Pilih gambar yang lebih kecil.',
+  })
+  imageDataUrl!: string;
+}
+
 export class DeleteAccountDto {
   @IsString()
   @MinLength(4, { message: 'Masukkan kata sandi Anda (atau ketik HAPUS untuk akun Google).' })

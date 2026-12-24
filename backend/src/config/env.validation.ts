@@ -5,10 +5,16 @@ import {
   IsOptional,
   IsString,
   Matches,
+  Max,
   Min,
   MinLength,
   validateSync,
 } from 'class-validator';
+
+export enum PaymentProvider {
+  Webhook = 'webhook',
+  ShopeePayGateway = 'shopeepay_gateway',
+}
 
 export enum NodeEnv {
   Development = 'development',
@@ -134,6 +140,50 @@ export class EnvironmentVariables {
   @IsString()
   @IsOptional()
   GOOGLE_MOBILE_REDIRECT?: string;
+
+  @IsEnum(PaymentProvider)
+  @IsOptional()
+  PAYMENT_PROVIDER: PaymentProvider = PaymentProvider.Webhook;
+
+  @IsString()
+  @IsOptional()
+  SHOPEEPAY_GATEWAY_URL?: string;
+
+  @IsString()
+  @IsOptional()
+  SHOPEEPAY_GATEWAY_API_KEY?: string;
+
+  @IsString()
+  @IsOptional()
+  SHOPEE_TOKEN?: string;
+
+  @IsString()
+  @IsOptional()
+  QRIS_STATIC?: string;
+
+  @IsInt()
+  @Min(1000)
+  @Max(30000)
+  @IsOptional()
+  SHOPEEPAY_GATEWAY_TIMEOUT_MS: number = 8000;
+
+  @IsInt()
+  @Min(5)
+  @Max(60)
+  @IsOptional()
+  SHOPEEPAY_PAYMENT_EXPIRY_MINUTES: number = 15;
+
+  @IsString()
+  @IsOptional()
+  CLOUDINARY_CLOUD_NAME?: string;
+
+  @IsString()
+  @IsOptional()
+  CLOUDINARY_API_KEY?: string;
+
+  @IsString()
+  @IsOptional()
+  CLOUDINARY_API_SECRET?: string;
 }
 
 export function validateEnv(config: Record<string, unknown>): EnvironmentVariables {
@@ -145,6 +195,8 @@ export function validateEnv(config: Record<string, unknown>): EnvironmentVariabl
     'AUTH_THROTTLE_LIMIT',
     'MAX_FAILED_LOGIN_ATTEMPTS',
     'LOCKOUT_DURATION_MINUTES',
+    'SHOPEEPAY_GATEWAY_TIMEOUT_MS',
+    'SHOPEEPAY_PAYMENT_EXPIRY_MINUTES',
   ];
   for (const key of intKeys) {
     if (normalized[key] !== undefined && normalized[key] !== '') {
@@ -186,6 +238,21 @@ export function validateEnv(config: Record<string, unknown>): EnvironmentVariabl
     }
     if (validated.AUDIT_HMAC_SECRET === validated.JWT_ACCESS_SECRET) {
       throw new Error('AUDIT_HMAC_SECRET must be isolated from JWT secrets.');
+    }
+  }
+
+  if (validated.SHOPEEPAY_GATEWAY_URL) {
+    let parsed: URL;
+    try {
+      parsed = new URL(validated.SHOPEEPAY_GATEWAY_URL);
+    } catch {
+      throw new Error('SHOPEEPAY_GATEWAY_URL must be a valid URL.');
+    }
+    if (!['http:', 'https:'].includes(parsed.protocol)) {
+      throw new Error('SHOPEEPAY_GATEWAY_URL must use http:// or https://.');
+    }
+    if (validated.NODE_ENV === NodeEnv.Production && parsed.protocol !== 'https:') {
+      throw new Error('SHOPEEPAY_GATEWAY_URL must use https:// in production.');
     }
   }
 

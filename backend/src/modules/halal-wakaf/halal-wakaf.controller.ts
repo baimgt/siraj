@@ -1,4 +1,5 @@
-import { Body, Controller, Get, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Query } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import { Public } from '../../common/decorators/public.decorator';
 import { AuthenticatedUser, CurrentUser } from '../../common/decorators/current-user.decorator';
 import { Idempotent } from '../../common/decorators/idempotent.decorator';
@@ -27,10 +28,21 @@ export class HalalWakafController {
     };
   }
 
+  @Get('halal/reports/my')
+  async myHalalReports(@CurrentUser() user: AuthenticatedUser) {
+    return { success: true, data: await this.service.listUserHalalReports(user.sub) };
+  }
+
   @Public()
   @Get('wakaf/projects')
   async listWakaf() {
     return { success: true, data: await this.service.listWakafProjects() };
+  }
+
+  @Public()
+  @Get('wakaf/projects/:slug')
+  async getWakafDetail(@Param('slug') slug: string) {
+    return { success: true, data: await this.service.getWakafProjectDetail(slug) };
   }
 
   @Post('wakaf/contributions')
@@ -43,6 +55,19 @@ export class HalalWakafController {
       success: true,
       message: 'Niat wakaf dicatat menunggu verifikasi pembayaran resmi.',
       data: await this.service.createWakafContribution(user.sub, user.role, dto),
+    };
+  }
+
+  @Post('wakaf/contributions/:id/check-payment')
+  @HttpCode(HttpStatus.OK)
+  @Throttle({ default: { limit: 20, ttl: 60000 } })
+  async checkWakafPayment(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+  ) {
+    return {
+      success: true,
+      data: await this.service.checkWakafPayment(user.sub, user.role, id),
     };
   }
 

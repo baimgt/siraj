@@ -24,6 +24,39 @@ export class Donation {
   @Prop({ required: true, min: 1000 })
   amountIdr!: number;
 
+  @Prop({ type: Number, default: null, min: 1000 })
+  baseAmountIdr!: number | null;
+
+  @Prop({ type: Number, default: 0, min: 0, max: 999 })
+  uniqueCode!: number;
+
+  @Prop({
+    required: true,
+    enum: ['webhook', 'shopeepay_gateway', 'qris_static'],
+    default: 'webhook',
+  })
+  paymentProvider!: 'webhook' | 'shopeepay_gateway' | 'qris_static';
+
+  @Prop({ type: String, default: null })
+  qrisUrl!: string | null;
+
+  @Prop({ type: String, default: null })
+  qrisPayload?: string | null;
+
+  @Prop({ type: Date, default: null })
+  paymentExpiresAt!: Date | null;
+
+  @Prop({ type: Number, default: null })
+  paymentStartUnix!: number | null;
+
+  /**
+   * Partial unique lock key (stringified `amountIdr`) held ONLY while a `shopeepay_gateway`
+   * donation is `pending`, preventing two concurrent donors from receiving the exact same
+   * payable amount even across multiple backend instances.
+   */
+  @Prop({ type: String, default: null })
+  activeAmountLock!: string | null;
+
   @Prop({ required: true, default: 'IDR' })
   currency!: string;
 
@@ -54,6 +87,9 @@ export class Donation {
   @Prop({ type: String, default: null })
   providerTransactionId!: string | null;
 
+  @Prop({ type: String, default: null })
+  providerIssuer!: string | null;
+
   @Prop({ type: Date, default: null })
   paidAt!: Date | null;
 }
@@ -61,3 +97,11 @@ export class Donation {
 export const DonationSchema = SchemaFactory.createForClass(Donation);
 DonationSchema.index({ paymentReference: 1 }, { unique: true, name: 'uniq_donations_paymentRef' });
 DonationSchema.index({ userId: 1, createdAt: -1 });
+DonationSchema.index(
+  { activeAmountLock: 1 },
+  {
+    unique: true,
+    name: 'uniq_donations_active_amount_lock',
+    partialFilterExpression: { activeAmountLock: { $type: 'string' } },
+  },
+);

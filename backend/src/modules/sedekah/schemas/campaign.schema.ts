@@ -17,6 +17,33 @@ export class Campaign {
   @Prop({ required: true })
   summary!: string;
 
+  @Prop({ type: String, default: '' })
+  story?: string;
+
+  @Prop({ type: String, default: 'Indonesia' })
+  location?: string;
+
+  @Prop({ type: Boolean, default: true })
+  partnerVerified?: boolean;
+
+  @Prop({ type: String, default: 'Program Berkelanjutan' })
+  deadlineLabel?: string;
+
+  @Prop({
+    type: [{ amountIdr: Number, label: String }],
+    default: [],
+  })
+  impactExamples?: Array<{ amountIdr: number; label: string }>;
+
+  @Prop({
+    type: [{ label: String, percentage: Number, description: String }],
+    default: [],
+  })
+  fundAllocation?: Array<{ label: string; percentage: number; description: string }>;
+
+  @Prop({ type: [String], default: [] })
+  highlights?: string[];
+
   @Prop({ required: true })
   beneficiaryInfo!: string;
 

@@ -7,7 +7,10 @@ export default () => ({
     '',
   ),
   mongodbUri: process.env.MONGODB_URI,
-  corsOrigins: (process.env.CORS_ORIGINS || 'http://localhost:8081,http://localhost:19006')
+  corsOrigins: (
+    process.env.CORS_ORIGINS ||
+    'http://localhost:8081,http://localhost:19006,http://localhost:5173,http://127.0.0.1:5173'
+  )
     .split(',')
     .map((origin) => origin.trim())
     .filter(Boolean),
@@ -26,6 +29,20 @@ export default () => ({
     clientSecret: process.env.GOOGLE_CLIENT_SECRET || '',
     redirectUri: process.env.GOOGLE_REDIRECT_URI || '',
     mobileRedirect: process.env.GOOGLE_MOBILE_REDIRECT || 'siraj://auth/google-callback',
+  },
+  payment: {
+    provider: (process.env.PAYMENT_PROVIDER || 'webhook').trim().toLowerCase(),
+    shopeePayGatewayUrl: (process.env.SHOPEEPAY_GATEWAY_URL || '').trim().replace(/\/+$/, ''),
+    shopeePayGatewayApiKey: (process.env.SHOPEEPAY_GATEWAY_API_KEY || '').trim(),
+    shopeeToken: (process.env.SHOPEE_TOKEN || process.env.SHOPEEPAY_TOKEN || '').trim(),
+    qrisStatic: (process.env.QRIS_STATIC || '').trim(),
+    shopeePayGatewayTimeoutMs: Number(process.env.SHOPEEPAY_GATEWAY_TIMEOUT_MS || 8000),
+    shopeePayExpiryMinutes: Number(process.env.SHOPEEPAY_PAYMENT_EXPIRY_MINUTES || 15),
+  },
+  cloudinary: {
+    cloudName: (process.env.CLOUDINARY_CLOUD_NAME || '').trim(),
+    apiKey: (process.env.CLOUDINARY_API_KEY || '').trim(),
+    apiSecret: (process.env.CLOUDINARY_API_SECRET || '').trim(),
   },
   security: {
     auditHmacSecret: process.env.AUDIT_HMAC_SECRET,

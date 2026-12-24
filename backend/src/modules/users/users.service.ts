@@ -4,6 +4,7 @@ import {
   Logger,
   NotFoundException,
   OnModuleInit,
+  Optional,
 } from '@nestjs/common';
 import { InjectModel } from '@nestjs/mongoose';
 import { Model, Types } from 'mongoose';
@@ -15,6 +16,8 @@ import { AuditService } from '../audit/audit.service';
 import { Session, SessionDocument } from '../auth/schemas/session.schema';
 import { UpdateProfileDto } from './dto/users.dto';
 import { verifyPassword } from '../../common/utils/crypto.util';
+import { validateUploadedFile } from '../../common/utils/file-security.util';
+import { CloudinaryService } from './cloudinary.service';
 
 @Injectable()
 export class UsersService implements OnModuleInit {
@@ -26,6 +29,7 @@ export class UsersService implements OnModuleInit {
     @InjectModel(RoleRecord.name) private readonly roleModel: Model<RoleRecordDocument>,
     @InjectModel(Session.name) private readonly sessionModel: Model<SessionDocument>,
     private readonly auditService: AuditService,
+    @Optional() private readonly cloudinaryService?: CloudinaryService,
   ) {}
 
   async onModuleInit(): Promise<void> {
@@ -141,6 +145,108 @@ export class UsersService implements OnModuleInit {
     return this.getProfile(userId);
   }
 
+  async uploadAvatar(
+    userId: string,
+    userRole: string,
+    imageDataUrl: string,
+    meta: { correlationId?: string; ipAddress?: string; userAgent?: string },
+  ) {
+    const user = await this.userModel.findOne({ _id: userId, deletedAt: null }).exec();
+    if (!user) {
+      throw new NotFoundException('Akun pengguna tidak ditemukan.');
+    }
+
+    const match = /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=\s]+)$/.exec(
+      (imageDataUrl || '').trim(),
+    );
+    if (!match) {
+      throw new BadRequestException(
+        'Format foto tidak valid. Gunakan gambar JPEG, PNG, atau WebP.',
+      );
+    }
+
+    const mimeType = match[1];
+    const cleanBase64 = match[2].replace(/\s+/g, '');
+    const buffer = Buffer.from(cleanBase64, 'base64');
+
+    const MAX_AVATAR_BYTES = 180 * 1024;
+    if (buffer.length > MAX_AVATAR_BYTES) {
+      throw new BadRequestException(
+        'Ukuran foto profil maksimal 180 KB setelah kompresi.',
+      );
+    }
+
+    const extMap: Record<string, string> = {
+      'image/jpeg': 'jpg',
+      'image/png': 'png',
+      'image/webp': 'webp',
+    };
+    const validated = validateUploadedFile({
+      originalName: `avatar.${extMap[mimeType] || 'jpg'}`,
+      mimeType,
+      buffer,
+    });
+
+    const canonicalDataUrl = `data:${validated.mimeType};base64,${buffer.toString('base64')}`;
+    let storage: 'cloudinary' | 'inline_db' = 'inline_db';
+    if (this.cloudinaryService?.isConfigured()) {
+      const uploaded = await this.cloudinaryService.uploadAvatar(userId, canonicalDataUrl);
+      user.profileImage = uploaded.secureUrl;
+      storage = 'cloudinary';
+    } else {
+      user.profileImage = canonicalDataUrl;
+    }
+    await user.save();
+
+    await this.auditService.record({
+      actorId: userId,
+      actorRole: userRole,
+      action: 'PROFILE_AVATAR_UPDATED',
+      module: 'users',
+      resourceType: 'User',
+      resourceId: userId,
+      after: { mimeType: validated.mimeType, sizeBytes: validated.sizeBytes, storage },
+      status: 'success',
+      correlationId: meta.correlationId,
+      sourceIp: meta.ipAddress,
+      userAgent: meta.userAgent,
+    });
+
+    return this.getProfile(userId);
+  }
+
+  async removeAvatar(
+    userId: string,
+    userRole: string,
+    meta: { correlationId?: string; ipAddress?: string; userAgent?: string },
+  ) {
+    const user = await this.userModel.findOne({ _id: userId, deletedAt: null }).exec();
+    if (!user) {
+      throw new NotFoundException('Akun pengguna tidak ditemukan.');
+    }
+
+    if (this.cloudinaryService?.isConfigured()) {
+      await this.cloudinaryService.deleteAvatar(userId);
+    }
+    user.profileImage = null;
+    await user.save();
+
+    await this.auditService.record({
+      actorId: userId,
+      actorRole: userRole,
+      action: 'PROFILE_AVATAR_REMOVED',
+      module: 'users',
+      resourceType: 'User',
+      resourceId: userId,
+      status: 'success',
+      correlationId: meta.correlationId,
+      sourceIp: meta.ipAddress,
+      userAgent: meta.userAgent,
+    });
+
+    return this.getProfile(userId);
+  }
+
   async getSecurityOverview(userId: string, currentSessionId: string) {
     const user = await this.userModel.findOne({ _id: userId, deletedAt: null }).lean().exec();
     if (!user) {
@@ -243,6 +349,9 @@ export class UsersService implements OnModuleInit {
     }
 
     // Soft-delete + PII anonymization (preserving audit trail integrity per PRD §8.18)
+    if (this.cloudinaryService?.isConfigured()) {
+      await this.cloudinaryService.deleteAvatar(userId);
+    }
     const now = new Date();
     user.isActive = false;
     user.deletedAt = now;

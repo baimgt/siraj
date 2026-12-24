@@ -20,7 +20,7 @@ services:
       - key: GOOGLE_MOBILE_REDIRECT
         value: siraj://auth/google-callback
       - key: GEMINI_MODEL
-        value: gemini-2.5-flash
+        value: gemini-3.5-flash-lite
       - key: PUBLIC_BASE_URL
         sync: false
       - key: MONGODB_URI
@@ -33,6 +33,22 @@ services:
         sync: false
       - key: PAYMENT_WEBHOOK_SECRET
         sync: false
+      - key: PAYMENT_PROVIDER
+        value: webhook
+      - key: SHOPEEPAY_GATEWAY_URL
+        sync: false
+      - key: SHOPEEPAY_GATEWAY_API_KEY
+        sync: false
+      - key: SHOPEE_TOKEN
+        sync: false
+      - key: QRIS_STATIC
+        sync: false
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
       - key: DATA_ENCRYPTION_KEY
         sync: false
       - key: RESEND_API_KEY
@@ -43,3 +59,29 @@ services:
         sync: false
       - key: GEMINI_API_KEY
         sync: false
+
+  # Frontend Web & Admin Dashboard (React + Vite Static Site — Gratis & Tanpa Sleep)
+  - type: web
+    name: siraj-web
+    runtime: static
+    rootDir: web
+    buildCommand: npm ci && npm run build
+    staticPublishPath: dist
+    autoDeploy: true
+    envVars:
+      - key: VITE_API_URL
+        value: https://siraj-backend-d4jl.onrender.com/api
+    headers:
+      - path: /*
+        name: X-Content-Type-Options
+        value: nosniff
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
+      - path: /*
+        name: X-Frame-Options
+        value: DENY
+    routes:
+      - type: rewrite
+        source: /*
+        destination: /index.html

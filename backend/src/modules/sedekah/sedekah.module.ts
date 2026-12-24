@@ -5,6 +5,7 @@ import { Donation, DonationSchema } from './schemas/donation.schema';
 import { PaymentEvent, PaymentEventSchema } from './schemas/payment-event.schema';
 import { SedekahService } from './sedekah.service';
 import { SedekahController } from './sedekah.controller';
+import { ShopeePayGatewayService } from './shopeepay-gateway.service';
 
 @Module({
   imports: [
@@ -14,8 +15,8 @@ import { SedekahController } from './sedekah.controller';
       { name: PaymentEvent.name, schema: PaymentEventSchema },
     ]),
   ],
-  providers: [SedekahService],
+  providers: [ShopeePayGatewayService, SedekahService],
   controllers: [SedekahController],
-  exports: [SedekahService],
+  exports: [SedekahService, ShopeePayGatewayService],
 })
 export class SedekahModule {}

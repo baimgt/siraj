@@ -10,9 +10,51 @@ export class CommunityController {
   constructor(private readonly service: CommunityService) {}
 
   @Public()
+  @Get('regions/provinces')
+  async listProvinces() {
+    return { success: true, data: await this.service.listProvinces() };
+  }
+
+  @Public()
+  @Get('regions/regencies/:provinceCode')
+  async listRegencies(@Param('provinceCode') provinceCode: string) {
+    return { success: true, data: await this.service.listRegencies(provinceCode) };
+  }
+
+  @Public()
+  @Get('regions/geocode')
+  async geocodePlace(@Query('q') q?: string) {
+    return { success: true, data: await this.service.geocodePlace(q || '') };
+  }
+
+  @Public()
   @Get('masjid')
   listMasjids(@Query('search') search?: string) {
     return { success: true, data: this.service.listMasjids(search) };
+  }
+
+  @Public()
+  @Get('masjid/nearby')
+  async nearbyMasjids(
+    @Query('lat') lat?: string,
+    @Query('lon') lon?: string,
+    @Query('radiusKm') radiusKm?: string,
+    @Query('search') search?: string,
+  ) {
+    const parsedLat = Number(lat);
+    const parsedLon = Number(lon);
+    const safeLat = Number.isFinite(parsedLat) ? parsedLat : -6.2088;
+    const safeLon = Number.isFinite(parsedLon) ? parsedLon : 106.8456;
+    const parsedRadius = Number(radiusKm);
+    return {
+      success: true,
+      data: await this.service.findNearbyMasjids({
+        lat: safeLat,
+        lon: safeLon,
+        radiusKm: Number.isFinite(parsedRadius) ? parsedRadius : 5,
+        search,
+      }),
+    };
   }
 
   @Public()

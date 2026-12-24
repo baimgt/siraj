@@ -25,6 +25,7 @@ ENV PORT=3000
 COPY --from=builder --chown=node:node /app/package.json ./package.json
 COPY --from=builder --chown=node:node /app/node_modules ./node_modules
 COPY --from=builder --chown=node:node /app/dist ./dist
+COPY --chown=node:node assets ./assets
 
 USER node
 EXPOSE 3000

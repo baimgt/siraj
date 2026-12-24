@@ -1,9 +1,16 @@
+import * as dns from 'dns';
 import { Logger, ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import { json, urlencoded } from 'express';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
+
+// Workaround for Windows PCs where Node's c-ares resolver defaults to loopback (127.0.0.1),
+// causing `mongodb+srv://` lookups to fail with querySrv ECONNREFUSED.
+if (dns.getServers().every((server) => server === '127.0.0.1' || server === '::1')) {
+  dns.setServers(['1.1.1.1', '8.8.8.8']);
+}
 
 async function bootstrap() {
   const logger = new Logger('SIRAJBootstrap');

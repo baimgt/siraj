@@ -2,7 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Post, Put, Req } f
 import { Request } from 'express';
 import { AuthenticatedUser, CurrentUser } from '../../common/decorators/current-user.decorator';
 import { UsersService } from './users.service';
-import { DeleteAccountDto, UpdateProfileDto } from './dto/users.dto';
+import { DeleteAccountDto, UpdateProfileDto, UploadAvatarDto } from './dto/users.dto';
 
 @Controller('users')
 export class UsersController {
@@ -26,6 +26,39 @@ export class UsersController {
       userAgent: req.headers['user-agent'],
     });
     return { success: true, message: 'Profil berhasil diperbarui.', data };
+  }
+
+  @Post('avatar')
+  @HttpCode(HttpStatus.OK)
+  async uploadAvatar(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body() dto: UploadAvatarDto,
+    @Req() req: Request & { correlationId?: string },
+  ) {
+    const data = await this.usersService.uploadAvatar(
+      user.sub,
+      user.role,
+      dto.imageDataUrl,
+      {
+        correlationId: req.correlationId,
+        ipAddress: req.ip,
+        userAgent: req.headers['user-agent'],
+      },
+    );
+    return { success: true, message: 'Foto profil berhasil diperbarui.', data };
+  }
+
+  @Delete('avatar')
+  async removeAvatar(
+    @CurrentUser() user: AuthenticatedUser,
+    @Req() req: Request & { correlationId?: string },
+  ) {
+    const data = await this.usersService.removeAvatar(user.sub, user.role, {
+      correlationId: req.correlationId,
+      ipAddress: req.ip,
+      userAgent: req.headers['user-agent'],
+    });
+    return { success: true, message: 'Foto profil berhasil dihapus.', data };
   }
 
   @Get('security')

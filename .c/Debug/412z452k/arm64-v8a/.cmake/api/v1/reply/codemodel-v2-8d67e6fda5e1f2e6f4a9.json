@@ -96,28 +96,28 @@
 				{
 					"directoryIndex" : 0,
 					"id" : "appmodules::@6890427a1f51a3e7e1df",
-					"jsonFile" : "target-appmodules-Debug-65ed704f244be7ab9515.json",
+					"jsonFile" : "target-appmodules-Debug-bbfc8a6f3ffda7c67426.json",
 					"name" : "appmodules",
 					"projectIndex" : 0
 				},
 				{
 					"directoryIndex" : 2,
 					"id" : "react_codegen_rnscreens::@25bcbd507e98d3a854ad",
-					"jsonFile" : "target-react_codegen_rnscreens-Debug-4b3c453dc4d91596ea26.json",
+					"jsonFile" : "target-react_codegen_rnscreens-Debug-cefe4357948a992bbdcb.json",
 					"name" : "react_codegen_rnscreens",
 					"projectIndex" : 0
 				},
 				{
 					"directoryIndex" : 3,
 					"id" : "react_codegen_rnsvg::@4f40eb209d0c0b4a3b65",
-					"jsonFile" : "target-react_codegen_rnsvg-Debug-492007fc9273063cf8d7.json",
+					"jsonFile" : "target-react_codegen_rnsvg-Debug-15827dcd9947a3211f0d.json",
 					"name" : "react_codegen_rnsvg",
 					"projectIndex" : 0
 				},
 				{
 					"directoryIndex" : 1,
 					"id" : "react_codegen_safeareacontext::@7984cd80db47aa7b952a",
-					"jsonFile" : "target-react_codegen_safeareacontext-Debug-affd623e41c00b388608.json",
+					"jsonFile" : "target-react_codegen_safeareacontext-Debug-8344288c725ecfea5859.json",
 					"name" : "react_codegen_safeareacontext",
 					"projectIndex" : 0
 				}
